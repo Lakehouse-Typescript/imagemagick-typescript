@@ -2,6 +2,14 @@
   "name": "imagemagick-typescript",
   "version": "0.1.0",
   "description": "Convert, transform, draw, composite and compare raster images in TypeScript.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/imagemagick-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/imagemagick-typescript",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/imagemagick-typescript/issues"
+  },
   "type": "module",
   "license": "Apache-2.0",
   "keywords": [
