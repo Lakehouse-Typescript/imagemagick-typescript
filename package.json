@@ -1,0 +1,68 @@
+{
+  "name": "imagemagick-typescript",
+  "version": "0.1.0",
+  "description": "Convert, transform, draw, composite and compare raster images in TypeScript.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "keywords": [
+    "imagemagick",
+    "typescript",
+    "image-processing",
+    "resize",
+    "png",
+    "jpeg",
+    "gif"
+  ],
+  "engines": {
+    "node": ">=22.15"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./errors": {
+      "types": "./dist/error-catalog.d.ts",
+      "default": "./dist/error-catalog.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "magick-ts": "./dist/cli.js",
+    "imagemagick-typescript": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "README.md",
+    "FEATURES.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "npm run build && npm run typecheck && node --test test/*.test.mjs",
+    "test:parity": "npm run build && node scripts/parity.mjs",
+    "test:package": "node scripts/package.mjs",
+    "demo": "npm run build && node examples/contact-sheet.mjs",
+    "format": "prettier --write src test scripts examples/*.mjs package.json tsconfig*.json README.md FEATURES.md",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@jimp/jpeg-js": ">=2.1",
+    "color-name": ">=2",
+    "fflate": ">=0.8"
+  },
+  "devDependencies": {
+    "@types/node": ">=22.15",
+    "esbuild": ">=0.24",
+    "prettier": ">=3",
+    "typescript": ">=5.9"
+  }
+}
