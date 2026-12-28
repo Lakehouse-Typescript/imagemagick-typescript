@@ -22,6 +22,12 @@ function chunk(name: string, data: Uint8Array) {
   view.setUint32(data.length + 8, crc32(out.subarray(4, -4)))
   return out
 }
+function paeth(left: number, up: number, corner: number) {
+  const pa = Math.abs(up - corner),
+    pb = Math.abs(left - corner),
+    pc = Math.abs(left + up - 2 * corner)
+  return pa <= pb && pa <= pc ? left : pb <= pc ? up : corner
+}
 function predict(filter: number, left: number, up: number, corner: number) {
   switch (filter) {
     case 0:
@@ -32,13 +38,35 @@ function predict(filter: number, left: number, up: number, corner: number) {
       return up
     case 3:
       return (left + up) >>> 1
-    default: {
-      const pa = Math.abs(up - corner),
-        pb = Math.abs(left - corner),
-        pc = Math.abs(left + up - 2 * corner)
-      return pa <= pb && pa <= pc ? left : pb <= pc ? up : corner
-    }
+    default:
+      return paeth(left, up, corner)
   }
+}
+// PNG scores the absolute value of each residual as a signed byte.
+function cost(delta: number) {
+  return Math.abs((delta << 24) >> 24)
+}
+function chooseFilter(data: Uint8Array, start: number, stride: number) {
+  let none = 0,
+    sub = 0,
+    up = 0,
+    average = 0,
+    adaptive = 0
+  for (let i = 0; i < stride; i++) {
+    const k = start + i,
+      value = data[k]
+    const left = i >= 4 ? data[k - 4] : 0
+    const above = start ? data[k - stride] : 0
+    const corner = start && i >= 4 ? data[k - stride - 4] : 0
+    none += cost(value)
+    sub += cost(value - left)
+    up += cost(value - above)
+    average += cost(value - ((left + above) >>> 1))
+    adaptive += cost(value - paeth(left, above, corner))
+  }
+  // Preserve the first filter on a tie.
+  const best = Math.min(none, sub, up, average, adaptive)
+  return best === none ? 0 : best === sub ? 1 : best === up ? 2 : best === average ? 3 : 4
 }
 export function encodePng({ width, height, data }: Raster) {
   const header = new Uint8Array(13)
@@ -49,33 +77,21 @@ export function encodePng({ width, height, data }: Raster) {
   header[9] = 6
   const stride = 4 * width
   const raw = new Uint8Array((stride + 1) * height)
-  const candidate = new Uint8Array(stride)
   for (let y = 0; y < height; y++) {
     const start = y * stride,
       dst = y * (stride + 1)
-    let best = Infinity
-    for (let filter = 0; filter <= 4; filter++) {
-      let score = 0
-      for (let i = 0; i < stride; i++) {
-        const k = start + i
-        const delta =
-          data[k] -
-          predict(
-            filter,
-            i >= 4 ? data[k - 4] : 0,
-            y ? data[k - stride] : 0,
-            y && i >= 4 ? data[k - stride - 4] : 0,
-          )
-        candidate[i] = delta
-        score += Math.min(candidate[i], 256 - candidate[i])
-        if (score >= best) break
-      }
-      if (score < best) {
-        best = score
-        raw[dst] = filter
-        raw.set(candidate, dst + 1)
-      }
-      if (best === 0) break
+    const filter = chooseFilter(data, start, stride)
+    raw[dst] = filter
+    for (let i = 0; i < stride; i++) {
+      const k = start + i
+      raw[dst + 1 + i] =
+        data[k] -
+        predict(
+          filter,
+          i >= 4 ? data[k - 4] : 0,
+          y ? data[k - stride] : 0,
+          y && i >= 4 ? data[k - stride - 4] : 0,
+        )
     }
   }
   return concat([

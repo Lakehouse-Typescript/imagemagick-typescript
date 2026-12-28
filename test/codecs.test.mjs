@@ -1,5 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { inflateSync } from "node:zlib"
 import {
   createImage,
   decode,
@@ -42,6 +43,17 @@ test("RGBA codecs preserve deterministic random samples and subarray offsets", (
       )
     }
   }
+})
+test("PNG filters preserve signed byte costs and select the first tied predictor", () => {
+  const row = [255, 128, 129, 1, 254, 127, 130, 2]
+  const data = Uint8Array.from([...Array(8).fill(0), ...row, ...row])
+  const png = fromRGBA(2, 3, data).encode("png")
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength)
+  const rows = inflateSync(png.subarray(41, 41 + view.getUint32(33)))
+  assert.deepEqual(
+    [...rows],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 255, 128, 129, 1, 255, 255, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+  )
 })
 test("Adam7 RGBA rows retain channel values, alpha and row order", () => {
   const png = Buffer.from(
