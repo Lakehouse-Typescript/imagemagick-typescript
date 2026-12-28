@@ -232,3 +232,59 @@ test("standalone geometry, channel aliases and active source alpha", () => {
   ])
   assert.deepEqual([...result.out], [255, 0, 0, 0, 255, 0, 0, 128, 255, 0, 0, 0])
 })
+
+test("selected channels respect active alpha and +channel restores synchronized tone operations", () => {
+  const input = Buffer.from([10, 20, 100, 120, 40, 20, 110, 180, 70, 50, 120, 200, 70, 80, 200, 220])
+  const first = (...args) => [
+    ...run(["-size", "4x1", "rgba:-", ...args, "rgba:-"], { input }).out.subarray(0, 4),
+  ]
+  assert.deepEqual(first("-channel", "rgb", "-auto-level"), [0, 0, 0, 120])
+  assert.deepEqual(first("-channel", "red", "-equalize"), [64, 20, 100, 120])
+  assert.deepEqual(first("-channel", "red", "+channel", "-equalize"), [0, 0, 255, 255])
+  assert.deepEqual(first("-channel", "alpha", "-solarize", "40%"), [10, 20, 100, 135])
+  assert.deepEqual(first("-channel", "red", "-brightness-contrast", "10x20"), [13, 20, 100, 120])
+  assert.deepEqual(first("-channel", "blue", "-convolve", "1,1,1,1,1,1,1,1,1"), [10, 20, 104, 120])
+  assert.deepEqual(first("-alpha", "off", "-channel", "alpha", "-negate"), [10, 20, 100, 255])
+  assert.deepEqual(first("-alpha", "off", "-channel", "rgba", "-negate"), [245, 235, 155, 255])
+})
+
+test("separate and combine track active alpha independently of opacity", () => {
+  for (const alpha of [255, 128]) {
+    const input = Buffer.from([5, 11, 59, alpha])
+    const image = (...args) => [...run(["-size", "1x1", "rgba:-", ...args, "rgba:-"], { input }).out]
+    assert.deepEqual(image("-separate"), [
+      5,
+      5,
+      5,
+      255,
+      11,
+      11,
+      11,
+      255,
+      59,
+      59,
+      59,
+      255,
+      alpha,
+      alpha,
+      alpha,
+      255,
+    ])
+    assert.deepEqual(image("-separate", "-combine"), [...input])
+    assert.deepEqual(image("-separate", "-combine", "-negate"), [250, 244, 196, 255 - alpha])
+    assert.deepEqual(
+      image("-channel", "rgb", "-separate", "+channel", "-combine", "-negate"),
+      [250, 244, 196, 255],
+    )
+    assert.deepEqual(image("-channel", "alpha", "-separate", "+channel", "-negate"), [
+      255 - alpha,
+      255 - alpha,
+      255 - alpha,
+      255,
+    ])
+    assert.equal(image("-colorspace", "Gray", "-separate").length, 8)
+  }
+  assert.deepEqual([...run(["xc:blue", "xc:red", "xc:lime", "-combine", "rgba:-"]).out], [18, 54, 182, 255])
+  assert.deepEqual([...run(["xc:red", "-channel", "alpha", "-separate", "rgba:-"]).out], [0, 0, 0, 255])
+  assert.equal(run(["xc:red", "-channel", "rgba", "-separate", "rgba:-"]).out.length, 12)
+})

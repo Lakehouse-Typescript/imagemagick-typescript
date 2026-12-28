@@ -14,6 +14,7 @@ export interface Entry {
   delay?: number
   loop?: number
   alphaChannel?: boolean
+  grayChannel?: boolean
 }
 export interface OutputOptions extends EncodeOptions {
   formatString?: string
@@ -41,17 +42,21 @@ export async function readInput(name: string, size?: Size): Promise<Entry[]> {
   if (source) {
     const kind = source[1].toLowerCase(),
       value = source[2]
-    if (kind === "xc" || kind === "canvas")
+    if (kind === "xc" || kind === "canvas") {
+      const image = MagickImage.create(width, height, value || "white")
       return [
         {
-          image: MagickImage.create(width, height, value || "white"),
+          image,
           name,
+          grayChannel: /^gr[ae]y(?:\d+|a?\(.*\))?$/i.test(value),
           alphaChannel:
+            image.data[3] < 255 ||
             /^(?:#[a-f0-9]{4}|#[a-f0-9]{8}|#[a-f0-9]{16}|(?:rgb|hsl|gray)a\(.*\)|none|transparent)$/i.test(
               value,
             ),
         },
       ]
+    }
     if (kind === "pattern") {
       option(value === "checkerboard", "Expected pattern:checkerboard")
       const image = MagickImage.create(width, height, "white")
@@ -86,6 +91,9 @@ export async function readInput(name: string, size?: Size): Promise<Entry[]> {
     name: path,
     delay: image.delay,
     loop,
+    grayChannel:
+      ["gray", "pgm", "pbm"].includes(image.format) ||
+      (image.format === "png" && (bytes[25] === 0 || bytes[25] === 4)),
     alphaChannel:
       image.format === "rgba" ||
       (image.format === "png" && (bytes[25] === 4 || bytes[25] === 6)) ||

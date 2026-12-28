@@ -119,6 +119,33 @@ for (const op of ["over", "multiply", "screen", "darken", "lighten", "difference
 }
 const translucent = Buffer.from(raw)
 for (let i = 3; i < translucent.length; i += 4) translucent[i] = 64 + (i % 192)
+for (const input of [raw, translucent]) {
+  pixels(["-separate"], 0, 0, input)
+  pixels(["-separate", "-combine", "-negate"], 0, 0, input)
+  pixels(["-channel", "rgba", "-separate", "+channel", "-negate"], 0, 0, input)
+  pixels(["-channel", "rgb", "-separate", "+channel", "-combine", "-negate"], 0, 0, input)
+  pixels(["-colorspace", "Gray", "-separate"], 1, 1, input)
+}
+pixels(["-combine"], 1, 1, undefined, ["xc:blue", "xc:red", "xc:lime"])
+for (const channel of [[], ["-channel", "rgb"], ["-channel", "red"], ["-channel", "alpha"]]) {
+  for (const op of [
+    ["-equalize"],
+    ["-auto-level"],
+    ["-brightness-contrast", "10x20"],
+    ["-brightness-contrast", "-30x-50"],
+    ["-solarize", "50%"],
+    ["-convolve", "1,1,1,1,1,1,1,1,1"],
+    ["-convolve", "0,-1,0,-1,5,-1,0,-1,0"],
+  ])
+    pixels([...channel, ...op, "+channel"], 1, 0.6, translucent)
+}
+pixels(["-alpha", "off", "-channel", "rgba", "-negate", "+channel"])
+pixels(["-alpha", "off", "-convolve", "0,-1,0,-1,4,-1,0,-1,0"])
+for (const filter of ["-blur", "-gaussian-blur"]) {
+  pixels(["-channel", "alpha", filter, "0x1", "+channel"], 1, 0.25, translucent)
+  pixels(["-channel", "red", filter, "3x2", "+channel"], 1, 0.25, translucent)
+  pixels([filter, "0x0.5"], 1, 0.7, translucent)
+}
 for (const op of [
   "over",
   "multiply",

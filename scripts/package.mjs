@@ -19,6 +19,7 @@ try {
     "dist/cli.js",
     "dist/node.js",
     "README.md",
+    "GUIDE.md",
     "FEATURES.md",
     "LICENSE",
     "examples/contact-sheet.mjs",

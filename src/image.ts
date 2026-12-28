@@ -203,8 +203,8 @@ export class MagickImage implements Raster {
   negate(channel?: effects.Channel) {
     return this.next(effects.negate(this, channel))
   }
-  solarize(value?: number) {
-    return this.next(effects.solarize(this, value))
+  solarize(value?: number, channel?: effects.Channel) {
+    return this.next(effects.solarize(this, value, channel))
   }
   gamma(value: number, channel?: effects.Channel) {
     return this.next(effects.gamma(this, value, channel))
@@ -212,26 +212,29 @@ export class MagickImage implements Raster {
   level(black: number, white: number, midpoint?: number, channel?: effects.Channel) {
     return this.next(effects.level(this, black, white, midpoint, channel))
   }
-  brightnessContrast(brightness: number, contrast?: number) {
-    return this.next(effects.brightnessContrast(this, brightness, contrast))
+  brightnessContrast(brightness: number, contrast?: number, channel?: effects.Channel) {
+    return this.next(effects.brightnessContrast(this, brightness, contrast, channel))
   }
   modulate(brightness: number, saturation?: number, hue?: number) {
     return this.next(effects.modulate(this, brightness, saturation, hue))
   }
-  autoLevel() {
-    return this.next(effects.autoLevel(this))
+  autoLevel(options?: effects.HistogramOptions) {
+    return this.next(effects.autoLevel(this, false, options))
   }
-  equalize() {
-    return this.next(effects.autoLevel(this, true))
+  equalize(options?: effects.HistogramOptions) {
+    return this.next(effects.autoLevel(this, true, options))
   }
-  blur(sigma = 1, radius = 0) {
-    return this.next(effects.blur(this, sigma, radius))
+  blur(sigma = 1, radius = 0, channel?: effects.Channel) {
+    return this.next(effects.blur(this, sigma, radius, channel))
   }
-  sharpen(sigma = 1, amount = 1, radius = 0, threshold = 0) {
-    return this.next(effects.sharpen(this, sigma, amount, radius, threshold))
+  gaussianBlur(sigma = 1, radius = 0, channel?: effects.Channel) {
+    return this.next(effects.gaussianBlur(this, sigma, radius, channel))
   }
-  convolve(kernel: readonly number[], bias?: number) {
-    return this.next(effects.convolve(this, kernel, bias))
+  sharpen(sigma = 1, amount = 1, radius = 0, threshold = 0, channel?: effects.Channel) {
+    return this.next(effects.sharpen(this, sigma, amount, radius, threshold, channel))
+  }
+  convolve(kernel: readonly number[], bias?: number, options?: effects.ConvolveOptions) {
+    return this.next(effects.convolve(this, kernel, bias, options))
   }
   quantize(colors: number) {
     return this.next(quantize(this, colors))

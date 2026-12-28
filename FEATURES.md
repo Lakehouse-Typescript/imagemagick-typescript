@@ -42,7 +42,7 @@ Use `resize({ width, height, fit, filter, withoutEnlargement, withoutReduction }
 | Group           | Methods and settings                                                                                                        |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Tone            | `grayscale`, `threshold`, `negate`, `solarize`, `gamma`, `level`, `autoLevel`, `equalize`, `brightnessContrast`, `modulate` |
-| Detail          | `blur(sigma, radius)`, `sharpen(sigma, amount, radius, threshold)`, `convolve(kernel, bias)` with an odd square kernel      |
+| Detail          | `blur`, `gaussianBlur`, `sharpen`, `convolve` with an odd square kernel                                                     |
 | Color and alpha | `quantize`, `opacity`, `replaceColor`, `transparent`, `flatten`, `alpha`, `separate`, `Image.combine`                       |
 | Drawing         | Points, lines, rectangles, circles, full ellipses, polygons and polylines with fill, stroke, width and antialiasing         |
 | Layers          | `composite` with gravity, offsets, mask and opacity, `Image.append`, `Image.flatten` and `Image.montage`                    |
@@ -51,6 +51,12 @@ Use `resize({ width, height, fit, filter, withoutEnlargement, withoutReduction }
 Composition modes are `over`, `src`, `dstover`, `srcin`, `srcout`, `srcatop`, `dstin`, `dstout`, `dstatop`, `xor`, `plus`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `difference`, `exclusion` and `copyalpha`. An optional mask uses its luminance times its alpha. Arithmetic modes use ImageMagick 7 channel conventions. A mask has the same dimensions as its overlay.
 
 Library thresholds, opacity and fuzz use fractions from 0 to 1. CLI threshold and fuzz accept percentages or 16-bit quantum values. `modulate` uses percentages with 100 as the neutral value. The library defaults to RGB for color adjustments. The CLI tracks active alpha for operations such as `-negate`. Use `-channel RGB` to select just the color channels.
+
+`autoLevel()` uses a shared range and `equalize()` uses a shared luminance histogram. To stretch channels independently, use `image.autoLevel({ channel: "rgb" })` or `-channel RGB -auto-level +channel`. For a shared curve that includes alpha, use `{ channel: "rgba", synchronize: true }`. Brightness and contrast both use values from −100 to 100.
+
+`blur(sigma, radius)` samples across each pixel and `gaussianBlur(sigma, radius)` samples pixel centers. A radius of zero selects the support automatically. Both methods take an optional third channel argument. For a weighted average that preserves clean transparent edges, use `image.convolve(kernel, 0, { normalize: true, alphaWeighted: true, channel: "rgba" })`. The CLI normalizes kernels and weights colors by active alpha. The library's two-argument form applies the supplied coefficients and bias to RGB.
+
+`-separate` emits an opaque grayscale image for each active channel, including alpha when present. Use `-channel RGB -separate +channel` for color planes only. `Image.combine` and `-combine` use the intensity of each input in red, green, blue, alpha order. Three planes give opaque RGB. Four planes restore RGBA. With one or two planes, the remaining channels come from the first image.
 
 ## Inspection and comparison
 

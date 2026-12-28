@@ -30,9 +30,9 @@ function lookup(src: Raster, channel: Channel, transfer: (value: number) => numb
 export function negate(src: Raster, channel: Channel = "rgb") {
   return lookup(src, channel, (v) => 255 - v)
 }
-export function solarize(src: Raster, level = 0.5) {
+export function solarize(src: Raster, level = 0.5, channel: Channel = "rgb") {
   finite(level, "solarize threshold", 0, 1)
-  return lookup(src, "rgb", (v) => (v > level * 255 ? 255 - v : v))
+  return lookup(src, channel, (v) => (v > level * 255 ? 255 - v : v))
 }
 export function gamma(src: Raster, value: number, channel: Channel = "rgb") {
   finite(value, "gamma", Number.MIN_VALUE)
@@ -45,11 +45,11 @@ export function level(src: Raster, black: number, white: number, midpoint = 1, c
   option(white > black, "White point must exceed black point")
   return lookup(src, channel, (v) => 255 * clamp((v / 255 - black) / (white - black)) ** (1 / midpoint))
 }
-export function brightnessContrast(src: Raster, brightness: number, contrast = 0) {
+export function brightnessContrast(src: Raster, brightness: number, contrast = 0, channel: Channel = "rgb") {
   finite(brightness, "brightness", -100, 100)
   finite(contrast, "contrast", -100, 100)
-  const slope = Math.tan((Math.PI * (contrast / 100 + 1)) / 4)
-  return lookup(src, "rgb", (v) => 127.5 + (v - 127.5) * slope + brightness * 1.275)
+  const slope = contrast < 0 ? 1 + contrast / 100 : 100 / Math.max(1e-12, 100 - contrast)
+  return lookup(src, channel, (v) => 127.5 + (v - 127.5 + (brightness * 255) / 100) * slope)
 }
 export function thresholdChannels(src: Raster, threshold: number, channel: Channel): Raster {
   finite(threshold, "threshold", 0, 1)
@@ -128,18 +128,49 @@ export function modulate(src: Raster, brightness = 100, saturation = 100, hue = 
   }
   return out
 }
-export function autoLevel(src: Raster, equalize = false): Raster {
+export interface HistogramOptions {
+  channel?: Channel
+  /** Share a transfer curve across selected channels. Defaults to true when channel is omitted. */
+  synchronize?: boolean
+}
+
+export function autoLevel(src: Raster, equalize = false, options: HistogramOptions = {}): Raster {
   validate(src)
-  const hist = new Uint32Array(256)
-  for (let i = 0; i < src.data.length; i++) if (i % 4 !== 3) hist[src.data[i]]++
-  let min = 0,
-    max = 255
-  while (!hist[min]) min++
-  while (!hist[max]) max--
-  if (min === max) return clone(src)
-  if (!equalize) return level(src, min / 255, max / 255)
-  for (let i = 1; i < 256; i++) hist[i] += hist[i - 1]
-  return lookup(src, "rgb", (v) => (255 * (hist[v] - hist[min])) / (hist[max] - hist[min]))
+  const selected = channels(options.channel ?? "rgb")
+  const sync = options.synchronize ?? options.channel === undefined
+  const out = clone(src),
+    d = src.data
+  for (const group of sync ? [selected] : selected.map((c) => [c])) {
+    const hist = new Uint32Array(256)
+    if (equalize && sync) {
+      // A channel value includes all intensities at or below it in the Q16 cumulative histogram.
+      for (let i = 0; i < d.length; i += 4) {
+        const intensity = Math.round(luminance(d[i], d[i + 1], d[i + 2]) * 257)
+        hist[Math.ceil(intensity / 257)]++
+      }
+    } else {
+      for (const c of group) for (let i = c; i < d.length; i += 4) hist[d[i]]++
+    }
+    const lut = new Uint8Array(256)
+    if (equalize) {
+      const range = src.width * src.height - hist[0]
+      if (!range) continue
+      let cumulative = 0
+      for (let i = 1; i < 256; i++) {
+        cumulative += hist[i]
+        lut[i] = byte((255 * cumulative) / range)
+      }
+    } else {
+      let min = 0,
+        max = 255
+      while (!hist[min]) min++
+      while (!hist[max]) max--
+      if (min === max) continue
+      for (let i = min; i <= max; i++) lut[i] = byte((255 * (i - min)) / (max - min))
+    }
+    for (const c of group) for (let i = c; i < d.length; i += 4) out.data[i] = lut[d[i]]
+  }
+  return out
 }
 
 function gaussianPass(src: Raster, weights: Float64Array, horizontal: boolean): Raster {
@@ -172,56 +203,122 @@ function gaussianPass(src: Raster, weights: Float64Array, horizontal: boolean): 
     }
   return result
 }
-export function blur(src: Raster, sigma = 1, radius = 0): Raster {
+function filteredBlur(src: Raster, sigma: number, radius: number, channel: Channel, gaussian: boolean) {
   finite(sigma, "sigma", 0, 1024)
   integer(radius, "Blur radius", 0, 4096)
+  const selected = channels(channel)
   if (!sigma) return clone(src)
-  radius ||= Math.ceil(sigma * 3)
-  const weights = Float64Array.from({ length: radius + 1 }, (_, i) => Math.exp(-0.5 * (i / sigma) ** 2))
-  const sum = 2 * weights.reduce((a, b) => a + b) - 1
+  const density = (x: number) => Math.exp(-0.5 * (x / sigma) ** 2)
+  if (!radius) {
+    // Stop before the first outer tap below the Q16 cutoff. The 2D kernel is separable.
+    let total = 1 + 2 * density(1)
+    radius = 1
+    while (radius < 4096) {
+      const edge = density(radius + 1)
+      total += 2 * edge
+      if (edge * 65535 < (gaussian ? total * total : total)) break
+      radius++
+    }
+  }
+  // Blur integrates three samples across each pixel. Gaussian blur samples pixel centers.
+  const weights = Float64Array.from({ length: radius + 1 }, (_, i) =>
+    gaussian ? density(i) : density(i - 1 / 3) + density(i) + density(i + 1 / 3),
+  )
+  const sum = 2 * weights.reduce((a, b) => a + b) - weights[0]
   for (let i = 0; i < weights.length; i++) weights[i] /= sum
-  return gaussianPass(gaussianPass(src, weights, true), weights, false)
+  const horizontal = gaussianPass(src, weights, true)
+  if (!gaussian && !selected.includes(3))
+    for (let i = 3; i < src.data.length; i += 4) horizontal.data[i] = src.data[i]
+  const result = gaussianPass(horizontal, weights, false)
+  for (let c = 0; c < 4; c++) {
+    if (selected.includes(c)) continue
+    for (let i = c; i < src.data.length; i += 4) result.data[i] = src.data[i]
+  }
+  return result
 }
-export function sharpen(src: Raster, sigma = 1, amount = 1, radius = 0, threshold = 0) {
+export function blur(src: Raster, sigma = 1, radius = 0, channel: Channel = "rgba"): Raster {
+  return filteredBlur(src, sigma, radius, channel, false)
+}
+export function gaussianBlur(src: Raster, sigma = 1, radius = 0, channel: Channel = "rgba"): Raster {
+  return filteredBlur(src, sigma, radius, channel, true)
+}
+export function sharpen(
+  src: Raster,
+  sigma = 1,
+  amount = 1,
+  radius = 0,
+  threshold = 0,
+  channel: Channel = "rgb",
+) {
   finite(amount, "sharpen amount", 0)
   finite(threshold, "sharpen threshold", 0, 1)
   const soft = blur(src, sigma, radius),
     result = clone(src)
-  for (let i = 0; i < src.data.length; i++) {
-    if (i % 4 === 3) continue
-    const delta = src.data[i] - soft.data[i]
-    if (Math.abs(delta) >= threshold * 255) result.data[i] = byte(src.data[i] + amount * delta)
-  }
+  for (const c of channels(channel))
+    for (let i = c; i < src.data.length; i += 4) {
+      const delta = src.data[i] - soft.data[i]
+      if (Math.abs(delta) >= threshold * 255) result.data[i] = byte(src.data[i] + amount * delta)
+    }
   return result
 }
-export function convolve(src: Raster, kernel: readonly number[], bias = 0): Raster {
+export interface ConvolveOptions {
+  channel?: Channel
+  /** Divide coefficients by their sum, preserving zero-sum kernels. */
+  normalize?: boolean
+  /** Weight colors by opacity and recover straight RGB after filtering. */
+  alphaWeighted?: boolean
+}
+
+export function convolve(
+  src: Raster,
+  kernel: readonly number[],
+  bias = 0,
+  options: ConvolveOptions = {},
+): Raster {
   const side = Math.sqrt(kernel.length)
   option(
     Number.isInteger(side) && side % 2 === 1 && side <= 63 && kernel.every(Number.isFinite),
     "Expected a finite odd square kernel up to 63×63",
   )
   finite(bias, "bias")
+  const selected = channels(options.channel ?? "rgb")
+  const [red, green, blue, alpha] = [0, 1, 2, 3].map((c) => selected.includes(c))
+  const sum = options.normalize
+    ? finite(
+        kernel.reduce((n, w) => n + w, 0),
+        "kernel sum",
+      )
+    : 1
+  const divisor = Math.abs(sum) < 1e-12 ? 1 : sum
+  const weighted = options.alphaWeighted ?? false
   const radius = side >> 1,
     out = clone(src)
   for (let y = 0, i = 0; y < src.height; y++)
     for (let x = 0; x < src.width; x++, i += 4) {
-      let r = bias,
-        g = bias,
-        b = bias,
+      let r = 0,
+        g = 0,
+        b = 0,
+        a = 0,
         k = 0
       for (let v = -radius; v <= radius; v++) {
         const row = clamp(y + v, 0, src.height - 1) * src.width
         for (let u = -radius; u <= radius; u++) {
           const j = (row + clamp(x + u, 0, src.width - 1)) * 4,
-            w = kernel[k++]
+            coefficient = kernel[k++],
+            opacity = coefficient * src.data[j + 3],
+            w = weighted ? opacity : coefficient
+          a += opacity
           r += w * src.data[j]
           g += w * src.data[j + 1]
           b += w * src.data[j + 2]
         }
       }
-      out.data[i] = byte(r)
-      out.data[i + 1] = byte(g)
-      out.data[i + 2] = byte(b)
+      // A zero alpha sum can also come from a signed edge kernel.
+      const scale = weighted ? (Math.abs(a) < 1e-12 ? 1e12 : 1 / a) : 1 / divisor
+      if (red) out.data[i] = byte(r * scale + bias)
+      if (green) out.data[i + 1] = byte(g * scale + bias)
+      if (blue) out.data[i + 2] = byte(b * scale + bias)
+      if (alpha) out.data[i + 3] = byte(a / divisor + bias)
     }
   return out
 }

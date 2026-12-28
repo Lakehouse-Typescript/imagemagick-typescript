@@ -61,6 +61,7 @@ export {
   grayscale,
   negate,
   blur,
+  gaussianBlur,
   sharpen,
   convolve,
   gamma,
@@ -74,6 +75,8 @@ export {
   separate,
   alpha,
   type Channel,
+  type ConvolveOptions,
+  type HistogramOptions,
 } from "./effects.js"
 export { quantize } from "./quantize.js"
 export { draw, parseDraw, type DrawStyle, type Shape, type Point } from "./draw.js"

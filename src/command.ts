@@ -19,7 +19,8 @@ Inputs     file, file[index], -, png:-, -size WxH xc:color, gradient:from-to,
            radial-gradient:from-to, pattern:checkerboard, rgb:-, rgba:-
 Geometry   -resize WxH[!^<>%@] -sample -scale -thumbnail -crop WxH+X+Y
            -gravity -extent -trim -border -roll -rotate -flip -flop -auto-orient
-Color      -colorspace Gray -negate -threshold -gamma -level -auto-level -colors
+Color      -channel RGB|RGBA|Red|Green|Blue|Alpha +channel -colorspace Gray
+           -negate -threshold -solarize -gamma -level -auto-level -equalize -colors
            -modulate -brightness-contrast -alpha -transparent -opaque -fuzz
 Effects    -blur RxS -gaussian-blur RxS -sharpen RxS -unsharp RxS+A+T -convolve
 Drawing    -fill -stroke -strokewidth -draw 'rectangle 0,0 99,49'
@@ -88,6 +89,13 @@ function operation(
   arg: () => string,
   s: Settings,
 ): ((img: MagickImage, alpha: boolean) => MagickImage) | undefined {
+  const selectedChannels =
+    (apply: (img: MagickImage, channel: Channel, alpha: boolean) => MagickImage) =>
+    (img: MagickImage, alpha: boolean) => {
+      if (!alpha && s.channel === "alpha") return img
+      const channel = !s.channel || s.channel === "rgba" ? (alpha ? "rgba" : "rgb") : s.channel
+      return apply(img, channel, alpha)
+    }
   switch (flag) {
     case "-resize":
     case "-thumbnail":
@@ -150,34 +158,40 @@ function operation(
     case "-threshold":
     case "-solarize": {
       const value = fraction(arg())
-      return (img, alpha) => {
-        if (flag === "-solarize") return img.solarize(value)
-        const result = img.threshold(value, s.channel)
+      return selectedChannels((img, channel, alpha) => {
+        if (flag === "-solarize") return img.solarize(value, channel)
+        const result = img.threshold(value, s.channel && channel)
         return !s.channel && alpha ? result.alpha("copy") : result
-      }
+      })
     }
     case "-negate":
-      return (img, alpha) => img.negate(s.channel ?? (alpha ? "rgba" : "rgb"))
+      return selectedChannels((img, channel) => img.negate(channel))
     case "-gamma": {
       const value = number(arg())
-      return (img, alpha) => img.gamma(value, s.channel ?? (alpha ? "rgba" : "rgb"))
+      return selectedChannels((img, channel) => img.gamma(value, channel))
     }
     case "-level": {
       const values = pieces(arg(), 3)
       const black = fraction(values[0]),
         white = values[1] ? fraction(values[1]) : 1 - black,
         mid = values[2] ? number(values[2]) : 1
-      return (img, alpha) => img.level(black, white, mid, s.channel ?? (alpha ? "rgba" : "rgb"))
+      return selectedChannels((img, channel) => img.level(black, white, mid, channel))
     }
     case "-modulate":
     case "-brightness-contrast": {
       const [a, b, c] = pieces(arg(), flag === "-modulate" ? 3 : 2).map(number)
-      return (img) => (flag === "-modulate" ? img.modulate(a, b, c) : img.brightnessContrast(a, b))
+      if (flag === "-modulate") return (img) => img.modulate(a, b, c)
+      return selectedChannels((img, channel) => img.brightnessContrast(a, b, channel))
     }
     case "-auto-level":
-      return (img) => img.autoLevel()
+      return selectedChannels((img, channel) => {
+        // Independent auto-level stretches color channels only.
+        if (channel === "alpha") return img
+        const colors = s.channel && channel === "rgba" ? "rgb" : channel
+        return img.autoLevel({ channel: colors, synchronize: !s.channel })
+      })
     case "-equalize":
-      return (img) => img.equalize()
+      return selectedChannels((img, channel) => img.equalize({ channel, synchronize: !s.channel }))
     case "-transparent":
     case "-opaque": {
       const color = arg()
@@ -203,15 +217,20 @@ function operation(
         sigma = number(match[2] ?? "1"),
         amount = number(match[3] ?? "1"),
         threshold = number(match[4] ?? "0")
-      return (img) =>
-        flag.endsWith("blur") ? img.blur(sigma, radius) : img.sharpen(sigma, amount, radius, threshold)
+      return selectedChannels((img, channel) => {
+        if (flag === "-blur") return img.blur(sigma, radius, channel)
+        if (flag === "-gaussian-blur") return img.gaussianBlur(sigma, radius, channel)
+        return img.sharpen(sigma, amount, radius, threshold, channel)
+      })
     }
     case "-convolve": {
       const kernel = arg()
         .trim()
         .split(/[,\s]+/)
         .map(number)
-      return (img) => img.convolve(kernel)
+      return selectedChannels((img, channel, alpha) =>
+        img.convolve(kernel, 0, { channel, normalize: true, alphaWeighted: alpha }),
+      )
     }
     case "-colors": {
       const colors = integer(number(arg()), "Colors", 2, 256)
@@ -236,6 +255,7 @@ function compose(entries: Entry[], s: Settings, overlayFirst = false): Entry {
   const overlay = resize ? source.image.resize(resize, s.filter) : source.image
   return {
     ...base,
+    grayChannel: false,
     alphaChannel: base.alphaChannel || s.compose === "copyalpha" || undefined,
     image: base.image.composite(overlay, {
       x,
@@ -246,6 +266,27 @@ function compose(entries: Entry[], s: Settings, overlayFirst = false): Entry {
       sourceAlphaChannel: source.alphaChannel,
       mask: mask?.image,
     }),
+  }
+}
+function separateEntry(entry: Entry, selected?: Channel): Entry[] {
+  const hasAlpha = entry.alphaChannel ?? entry.image.identify().hasAlpha
+  const planes: Exclude<Channel, "rgba" | "rgb">[] = entry.grayChannel ? ["red"] : ["red", "green", "blue"]
+  if (hasAlpha && selected !== "rgb") planes.push("alpha")
+  const result = planes.filter(
+    (c) => !selected || selected === "rgb" || selected === "rgba" || selected === c,
+  )
+  const gray = (image: MagickImage) => ({ ...entry, image, alphaChannel: false, grayChannel: true })
+  if (!result.length) return [gray(MagickImage.create(entry.image.width, entry.image.height, "black"))]
+  return result.map((channel) => gray(entry.image.separate(channel)))
+}
+
+function combineEntries(entries: Entry[]) {
+  const image = MagickImage.combine(entries.map((e) => e.image))
+  return {
+    ...entries[0],
+    image,
+    alphaChannel: entries.length < 3 ? entries[0].alphaChannel : entries.length === 4,
+    grayChannel: entries.length === 1 && entries[0].grayChannel,
   }
 }
 function montage(entries: Entry[], s: Settings) {
@@ -494,30 +535,32 @@ export async function run(args: string[]) {
         break
       case "-append":
       case "+append":
-      case "-flatten":
-      case "-combine": {
+      case "-flatten": {
         requireImages()
         const images = entries.map((e) => e.image)
         const image =
           flag === "-flatten"
             ? MagickImage.flatten(images, s.background)
-            : flag === "-combine"
-              ? MagickImage.combine(images)
-              : MagickImage.append(images, flag === "-append" ? "vertical" : "horizontal", s)
-        entries = [{ ...entries[0], image }]
+            : MagickImage.append(images, flag === "-append" ? "vertical" : "horizontal", s)
+        const info = image.identify()
+        const alphaChannel = (flag !== "-flatten" && entries.some((e) => e.alphaChannel)) || info.hasAlpha
+        entries = [
+          {
+            ...entries[0],
+            image,
+            alphaChannel,
+            grayChannel: entries.every((e) => e.grayChannel) && info.grayscale,
+          },
+        ]
         break
       }
+      case "-combine":
+        requireImages()
+        entries = [combineEntries(entries)]
+        break
       case "-separate": {
         requireImages()
-        const channels: ("red" | "green" | "blue" | "alpha")[] =
-          s.channel === "rgba"
-            ? ["red", "green", "blue", "alpha"]
-            : !s.channel || s.channel === "rgb"
-              ? ["red", "green", "blue"]
-              : [s.channel]
-        entries = entries.flatMap((entry) =>
-          channels.map((channel) => ({ ...entry, image: entry.image.separate(channel) })),
-        )
+        entries = entries.flatMap((entry) => separateEntry(entry, s.channel))
         break
       }
       case "-write":
@@ -536,6 +579,11 @@ export async function run(args: string[]) {
           entries = entries.map((entry) => {
             const image = apply(entry.image, entry.alphaChannel ?? entry.image.identify().hasAlpha)
             let alphaChannel = entry.alphaChannel
+            let grayChannel = entry.grayChannel
+            if (flag === "-colorspace" || flag === "-type")
+              grayChannel = /^(?:gr[ae]y|grayscale|bilevel)$/i.test(argv[argIndex])
+            if (flag === "-grayscale" || (flag === "-alpha" && argv[argIndex].toLowerCase() === "extract"))
+              grayChannel = true
             if (flag === "-alpha")
               alphaChannel = !["off", "remove", "extract"].includes(argv[argIndex].toLowerCase())
             if (
@@ -546,7 +594,7 @@ export async function run(args: string[]) {
               flag === "-draw"
             )
               alphaChannel = alphaChannel || image.identify().hasAlpha
-            return { ...entry, image, alphaChannel }
+            return { ...entry, image, alphaChannel, grayChannel }
           })
         }
       }

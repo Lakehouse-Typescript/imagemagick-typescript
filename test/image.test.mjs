@@ -233,6 +233,11 @@ test("append, montage and channel lists align independent image sizes", () => {
   ])
   const im = createImage(2, 2, [1, 2, 3, 4])
   assert.deepEqual(Image.combine(["red", "green", "blue", "alpha"].map((c) => im.separate(c))).data, im.data)
+  assert.deepEqual(Image.combine([blue, red]).pixel(0, 0), [18, 54, 255, 255])
+  assert.deepEqual(Image.combine([red]).pixel(0, 0), [54, 0, 0, 255])
+  invalid(() => Image.combine([]))
+  invalid(() => Image.combine([blue, sample]))
+  invalid(() => Image.combine([blue, red, blue, red, red]))
   invalid(() => Image.append([]))
   invalid(() => Image.montage([sample], { tile: { width: 1, height: 1 } }))
 })
@@ -314,4 +319,56 @@ test("extent and border composite translucent pixels over the specified canvas",
   assert.deepEqual(im.extent("3x3", "none", "center").pixel(1, 1), im.pixel(0, 0))
   assert.deepEqual(blue.composite(red, { compose: "copyalpha" }).pixel(0, 0), [0, 0, 255, 54])
   invalid(() => im.transform("unknown"))
+})
+
+test("histogram transforms support shared luminance and independent channel curves", () => {
+  const source = Uint8Array.of(10, 20, 100, 120, 40, 20, 110, 180, 70, 50, 120, 200, 70, 80, 200, 220)
+  const image = fromRGBA(4, 1, source)
+  assert.deepEqual(image.autoLevel().pixel(1, 0), [40, 13, 134, 180])
+  assert.deepEqual(image.autoLevel({ channel: "rgb" }).pixel(1, 0), [128, 0, 26, 180])
+  assert.deepEqual(image.autoLevel({ channel: "rgba", synchronize: true }).pixel(3, 0), [73, 85, 231, 255])
+  assert.deepEqual(image.equalize().pixel(1, 0), [128, 0, 255, 180])
+  assert.deepEqual(image.equalize({ channel: "rgba" }).pixel(1, 0), [128, 128, 128, 128])
+  assert.deepEqual(image.equalize({ channel: "alpha" }).pixel(0, 0), [10, 20, 100, 64])
+  assert.deepEqual(image.data, source)
+  const flat = createImage(2, 2, [0, 10, 35, 40])
+  assert.deepEqual(flat.autoLevel({ channel: "rgb" }).data, flat.data)
+  assert.deepEqual(flat.equalize({ channel: "rgb" }).pixel(0, 0), [0, 255, 255, 40])
+  invalid(() => image.equalize({ channel: "cyan" }))
+})
+
+test("brightness, solarization and detail filters preserve unselected channels", () => {
+  const image = fromRGBA(3, 1, Uint8Array.of(10, 20, 100, 120, 40, 20, 110, 180, 70, 50, 120, 200))
+  assert.deepEqual(image.brightnessContrast(10, 20).pixel(1, 0), [50, 25, 138, 180])
+  assert.deepEqual(image.brightnessContrast(-30, -50, "alpha").pixel(1, 0), [40, 20, 110, 116])
+  assert.deepEqual(image.brightnessContrast(0, 100).pixel(2, 0), [0, 0, 0, 200])
+  assert.deepEqual(image.solarize(0.5, "alpha").pixel(1, 0), [40, 20, 110, 75])
+  for (const changed of [image.blur(1, 0, "red"), image.sharpen(1, 1, 0, 0, "red")]) {
+    assert.notEqual(changed.data[0], image.data[0])
+    for (let x = 0; x < 3; x++) assert.deepEqual(changed.pixel(x, 0).slice(1), image.pixel(x, 0).slice(1))
+  }
+})
+
+test("blur integrates across pixels and Gaussian blur samples their centers", () => {
+  const impulse = createImage(9, 1, "black").draw({ type: "point", at: [4, 0], fill: "white" })
+  assert.deepEqual(rows(impulse.blur(1)), [[0, 1, 15, 62, 98, 62, 15, 1, 0]])
+  assert.deepEqual(rows(impulse.gaussianBlur(1)), [[0, 1, 14, 62, 102, 62, 14, 1, 0]])
+  assert.deepEqual(impulse.gaussianBlur(0).data, impulse.data)
+  invalid(() => impulse.blur(1, 0, "invalid"))
+})
+
+test("convolution offers normalized alpha-weighted kernels and preserves raw kernel scaling", () => {
+  const image = fromRGBA(2, 1, Uint8Array.of(240, 20, 10, 255, 0, 10, 255, 0))
+  const kernel = Array(9).fill(1)
+  const options = { channel: "rgba", normalize: true, alphaWeighted: true }
+  const filtered = image.convolve(kernel, 0, options)
+  assert.deepEqual([...filtered.data], [240, 20, 10, 170, 240, 20, 10, 85])
+  assert.deepEqual(image.convolve(kernel, 0, { ...options, channel: "alpha" }).pixel(1, 0), [0, 10, 255, 85])
+  assert.deepEqual(image.convolve([2], 1).pixel(0, 0), [255, 41, 21, 255])
+  assert.deepEqual(image.convolve([2], 0, { normalize: true }).data, image.data)
+  assert.deepEqual(image.convolve([0], 0, options).pixel(0, 0), [0, 0, 0, 0])
+  assert.deepEqual(
+    image.convolve([0, 0, 0, -1, 1, 0, 0, 0, 0], 0, { normalize: true }).pixel(1, 0),
+    [0, 0, 245, 0],
+  )
 })

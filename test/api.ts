@@ -29,3 +29,9 @@ image.resize({ width: 5, fit: "squash" })
 createImage(1, 1, [255, 255])
 // @ts-expect-error Encoders use a supported format name.
 image.encode("unknown")
+
+image.autoLevel({ channel: "rgb" }).equalize({ channel: "rgba", synchronize: true })
+image.convolve([1], 0, { normalize: true, alphaWeighted: true, channel: "red" })
+image.solarize(0.5, "alpha").brightnessContrast(15, -20, "rgb").blur(2, 0, "green")
+// @ts-expect-error Histogram options use the same channel names as tone operations.
+image.equalize({ channel: "purple" })

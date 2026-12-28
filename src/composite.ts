@@ -311,12 +311,16 @@ export function flattenLayers(images: readonly Raster[], background: Color = "wh
 }
 export function combine(images: readonly Raster[]): Raster {
   option(
-    (images.length === 3 || images.length === 4) && images.every((i) => sameSize(i, images[0])),
-    "Combine expects three or four channels of equal size",
+    images.length >= 1 && images.length <= 4 && images.every((i) => sameSize(i, images[0])),
+    "Combine expects one to four channels of equal size",
   )
-  const out = allocate(images[0].width, images[0].height)
+  // A partial set of color planes keeps the remaining channels of the first image.
+  const out = images.length < 3 ? clone(images[0]) : allocate(images[0].width, images[0].height)
   for (let k = 0; k < out.data.length; k += 4) {
-    for (let c = 0; c < images.length; c++) out.data[k + c] = images[c].data[k]
+    for (let c = 0; c < images.length; c++) {
+      const d = images[c].data
+      out.data[k + c] = byte(luminance(d[k], d[k + 1], d[k + 2]))
+    }
     if (images.length === 3) out.data[k + 3] = 255
   }
   return out
