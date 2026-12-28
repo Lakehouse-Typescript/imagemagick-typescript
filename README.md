@@ -2,7 +2,7 @@
 
 Resize photos, composite layers and convert image formats with a TypeScript library and an ImageMagick-style CLI. The library also works with byte arrays in browser bundles.
 
-Node.js 22.15+ · [Features](FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ![Four versions of a mountain lake generated with the library](examples/contact-sheet.png)
 
