@@ -9,6 +9,7 @@ export {
   identify,
   type ImageSequence,
   type ImageInput,
+  type ImageDataOptions,
 } from "./image.js"
 export {
   MagickError,
@@ -16,6 +17,7 @@ export {
   MAX_FRAMES,
   MAX_BYTES,
   type Raster,
+  type ImageDataLike,
   type RGBA,
   type Color,
   type Size,

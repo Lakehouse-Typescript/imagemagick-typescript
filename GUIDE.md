@@ -69,9 +69,22 @@ console.log(identify(png))
 console.log(composite.compare(decode(png)).ae) // 0
 ```
 
-Each operation returns a new image. `image.data` exposes the image's own RGBA bytes for direct edits. `image.toRGBA()` returns a copy. `Image.fromRGBA(width, height, bytes)` copies an existing byte array, including a canvas's `Uint8ClampedArray`.
+Each operation returns a new image. `image.data` exposes the RGBA bytes for direct edits. `image.toRGBA()` returns a copy. `Image.fromRGBA(width, height, bytes)` copies an existing byte array, including a canvas's `Uint8ClampedArray`.
 
-Use `Image.fromImageData({ width, height, data })` to import a packed RGBA snapshot and `image.toImageData()` to share a fresh copy with a browser canvas, Skia, OpenCV or FFmpeg.
+### Transfer canvas and video frames
+
+Pass a packed RGBA8 frame directly to `encode` or the Node.js `writeImage` helper. Both accept `Uint8ClampedArray` and `Uint8Array`, including subarrays. Pixels run left to right, top to bottom, with straight alpha. PNG keeps all four bytes, including the RGB color of fully transparent pixels.
+
+```ts
+import { Image, encode } from "imagemagick-typescript"
+
+const frame = { width: 2, height: 1, data: Uint8ClampedArray.of(8, 9, 10, 0, 12, 24, 36, 128) }
+const png = encode(frame, "png")
+const decoded = Image.decode(png)
+const nextFrame = decoded.toImageData({ copy: false })
+```
+
+`Image.fromImageData(frame)` and `image.toImageData()` each make an independent copy by default. Set `{ copy: false }` on either call to share the frame’s exact byte range. Edits are visible on both sides. Use a copy when the producer will refill its buffer while a consumer still uses the previous frame.
 
 For an interlaced palette PNG, `Image.decode(bytes).toImageData()` expands each index into four RGBA bytes and carries the palette’s opacity into the alpha channel. Hand that snapshot directly to `cv.fromImageData` in OpenCV or `Image.fromImageData` in Skia. Use `Image.decode(bytes).encode("png")` for a portable 8-bit RGBA file.
 

@@ -2,6 +2,8 @@ import {
   MagickImage,
   createImage,
   decode,
+  encode,
+  type ImageDataLike,
   encodeSequence,
   type ImageSequence,
   type Color,
@@ -18,6 +20,14 @@ const rect: Shape = { type: "rectangle", from: [0, 1], to: [2, 3], fill: navy }
 const resize: ResizeOptions = { width: 100, height: 50, fit: "cover", filter: "lanczos" }
 const image: MagickImage = createImage(10, 10).draw(rect).resize(resize)
 const pixels: Raster = image
+const canvasBytes: Uint8ClampedArray<ArrayBuffer> = image.toImageData().data
+const canvasFrame: ImageDataLike = { width: 10, height: 10, data: canvasBytes }
+const png = encode(canvasFrame, "png")
+const shared = MagickImage.fromImageData(canvasFrame, { copy: false }).toImageData({ copy: false })
+const view: Uint8ClampedArray = shared.data
+void [png, view]
+// @ts-expect-error Packed RGBA frames use unsigned byte views.
+encode({ width: 1, height: 1, data: new Uint16Array(2) }, "png")
 const info: ImageInfo = decode(image.encode("png")).identify()
 const comparison: Comparison = image.compare(pixels)
 const sequence: ImageSequence = { frames: [image, image.flop()], loop: 0 }

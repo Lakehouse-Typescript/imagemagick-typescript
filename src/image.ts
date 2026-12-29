@@ -1,4 +1,4 @@
-import { clone, pixelAt, validate, type Color, type Raster, type Size } from "./core.js"
+import { clone, pixelAt, rasterView, validate, type Color, type Raster, type ImageDataLike } from "./core.js"
 import { gradient, solid, type GradientDirection } from "./color.js"
 import { type Filter, type Gravity, type Rectangle, type ResizeGeometry } from "./geometry.js"
 import { resize } from "./resize.js"
@@ -51,10 +51,12 @@ export interface ImageSequence {
   loop?: number
 }
 export type ImageInput = Uint8Array | ArrayBuffer
-/**
- * Each operation returns a new image. The public data view is owned by this
- * image, so applications can also edit its straight-alpha RGBA bytes directly.
- */
+export interface ImageDataOptions {
+  /** Set to false to share the pixel buffer with the caller. Defaults to true. */
+  copy?: boolean
+}
+
+/** Image operations return new images. The public data view contains editable straight-alpha RGBA bytes. */
 export class MagickImage implements Raster {
   readonly width: number
   readonly height: number
@@ -76,14 +78,18 @@ export class MagickImage implements Raster {
   static gradient(width: number, height: number, from?: Color, to?: Color, direction?: GradientDirection) {
     return new MagickImage(gradient(width, height, from, to, direction))
   }
-  static fromRGBA(width: number, height: number, data: Uint8Array | Uint8ClampedArray) {
-    const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
-    validate({ width, height, data: bytes })
-    return new MagickImage({ width, height, data: bytes.slice() })
+  static fromRGBA(
+    width: number,
+    height: number,
+    data: Uint8Array | Uint8ClampedArray,
+    options?: ImageDataOptions,
+  ) {
+    return MagickImage.fromImageData({ width, height, data }, options)
   }
-  /** Copy a top-down, straight-alpha RGBA8 image. */
-  static fromImageData({ width, height, data }: Size & { readonly data: Uint8Array | Uint8ClampedArray }) {
-    return MagickImage.fromRGBA(width, height, data)
+  /** Import top-down RGBA8 pixels. By default the image owns its bytes. */
+  static fromImageData(input: ImageDataLike, { copy = true }: ImageDataOptions = {}) {
+    const view = rasterView(input)
+    return new MagickImage(copy === false ? view : clone(view))
   }
   static decode(input: ImageInput, options?: DecodeOptions) {
     const [image] = decodeRasters(input, options, true).frames
@@ -120,8 +126,23 @@ export class MagickImage implements Raster {
   toRGBA() {
     return new Uint8Array(this.data)
   }
-  toImageData() {
-    return { width: this.width, height: this.height, data: new Uint8ClampedArray(this.data) }
+  /** Export clamped RGBA8 pixels, copying by default. */
+  toImageData(options?: { copy?: true }): {
+    width: number
+    height: number
+    data: Uint8ClampedArray<ArrayBuffer>
+  }
+  toImageData(options: ImageDataOptions): { width: number; height: number; data: Uint8ClampedArray }
+  toImageData({ copy = true }: ImageDataOptions = {}) {
+    const { width, height, data } = this
+    return {
+      width,
+      height,
+      data:
+        copy === false
+          ? new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength)
+          : new Uint8ClampedArray(data),
+    }
   }
   encode(format: Format, options?: EncodeOptions) {
     return encode(this, format, options)

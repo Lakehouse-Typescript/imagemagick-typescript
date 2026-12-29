@@ -80,8 +80,25 @@ export function encodePng({ width, height, data }: Raster) {
   for (let y = 0; y < height; y++) {
     const start = y * stride,
       dst = y * (stride + 1)
+    if (y) {
+      // Equal rows have zero Up residual. Only a fully zero row ties
+      // with the earlier None or Sub filter. The raw buffer starts at zero.
+      let i = 0,
+        nonzero = 0
+      while (i < stride && data[start + i] === data[start + i - stride]) {
+        nonzero |= data[start + i++]
+      }
+      if (i === stride) {
+        raw[dst] = nonzero ? 2 : 0
+        continue
+      }
+    }
     const filter = chooseFilter(data, start, stride)
     raw[dst] = filter
+    if (filter === 0) {
+      raw.set(data.subarray(start, start + stride), dst + 1)
+      continue
+    }
     for (let i = 0; i < stride; i++) {
       const k = start + i
       raw[dst + 1 + i] =
@@ -204,7 +221,9 @@ export function decodePng(bytes: Uint8Array, limit: number): Raster {
       const filter = raw[pos++]
       check(filter <= 4, "Invalid PNG filter")
       const prev = pos - stride - 1
-      if (filter !== 0) {
+      if (filter === 2) {
+        if (row) for (let i = 0; i < stride; i++) raw[pos + i] += raw[prev + i]
+      } else if (filter !== 0) {
         for (let i = 0; i < stride; i++) {
           raw[pos + i] += predict(
             filter,

@@ -1,7 +1,12 @@
-/** Straight-alpha, row-major sRGB bytes, starting at the upper left. */
-export interface Raster {
+/** Packed, straight-alpha RGBA8 frames in row order, starting at the upper left. */
+export interface ImageDataLike {
   readonly width: number
   readonly height: number
+  readonly data: Uint8Array | Uint8ClampedArray
+}
+
+/** Working raster with editable sRGB bytes. */
+export interface Raster extends ImageDataLike {
   readonly data: Uint8Array
 }
 
@@ -51,12 +56,29 @@ export function pixels(width: number, height: number, limit = MAX_PIXELS): numbe
   )
   return width * height
 }
-export function validate(image: Raster) {
+export function validate(image: ImageDataLike): asserts image is Raster {
   const count = pixels(image.width, image.height)
   option(
     image.data instanceof Uint8Array && image.data.length === 4 * count,
     `Expected ${4 * count} RGBA bytes`,
   )
+}
+/** Borrow a packed view for synchronous readers, retaining the exact byte range. */
+export function rasterView(image: ImageDataLike): Raster {
+  const { width, height, data } = image
+  if (data instanceof Uint8Array) {
+    validate(image)
+    return image
+  }
+  // A canvas frame can originate in another realm.
+  option(
+    ArrayBuffer.isView(data) &&
+      ["[object Uint8Array]", "[object Uint8ClampedArray]"].includes(Object.prototype.toString.call(data)),
+    "Expected Uint8Array or Uint8ClampedArray RGBA bytes",
+  )
+  const view = { width, height, data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength) }
+  validate(view)
+  return view
 }
 export function allocate(width: number, height: number): Raster {
   return { width, height, data: new Uint8Array(pixels(width, height) * 4) }

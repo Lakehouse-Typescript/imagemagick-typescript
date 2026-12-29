@@ -1,6 +1,6 @@
 import { open, writeFile } from "node:fs/promises"
 import { extname } from "node:path"
-import { option, check, MAX_BYTES, type Raster } from "./core.js"
+import { option, check, MAX_BYTES, type ImageDataLike } from "./core.js"
 import { decode, decodeSequence, encodeSequence, type ImageSequence } from "./image.js"
 import { encode, parseFormat, type DecodeOptions, type EncodeOptions, type Format } from "./codecs/index.js"
 import type { GifOptions } from "./codecs/gif.js"
@@ -25,7 +25,7 @@ export async function readSequence(path: string, options?: DecodeOptions) {
   return decodeSequence(await readBytes(path), options)
 }
 export async function writeImage(
-  image: Raster,
+  image: ImageDataLike,
   path: string,
   options: EncodeOptions & { format?: Format } = {},
 ) {

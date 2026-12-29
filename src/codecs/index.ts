@@ -9,7 +9,8 @@ import {
   MAX_PIXELS,
   option,
   pixels,
-  validate,
+  rasterView,
+  type ImageDataLike,
   type Color,
   type Raster,
 } from "../core.js"
@@ -142,8 +143,8 @@ export function flatten(image: Raster, background: Color = "white"): Raster {
   }
   return result
 }
-export function encode(image: Raster, format: Format, options: EncodeOptions = {}): Uint8Array {
-  validate(image)
+export function encode(input: ImageDataLike, format: Format, options: EncodeOptions = {}): Uint8Array {
+  const image = rasterView(input)
   const normalized = parseFormat(format)
   switch (normalized) {
     case "png":
