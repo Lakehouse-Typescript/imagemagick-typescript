@@ -9,12 +9,15 @@ import { parseDraw, type DrawStyle } from "./draw.js"
 import { formatInfo, readInput, writeOutput, type Entry, type OutputOptions } from "./cli-io.js"
 import type { Channel } from "./effects.js"
 
+const invokedName = process.argv[1]?.split(/[\\/]/).pop()
+export const cliName = invokedName === "imagemagick-typescript" ? invokedName : "magick-ts"
+
 const help = `Usage:
-  magick-ts [convert] [settings] input [operators] output
-  magick-ts identify [-format string | -verbose | -json] input ...
-  magick-ts compare [-metric AE|MAE|MSE|RMSE|PAE|PSNR] a b difference.png
-  magick-ts composite overlay background [-gravity Center] [-geometry +X+Y] output
-  magick-ts montage input ... [-tile CxR] [-geometry WxH+X+Y] output
+  ${cliName} [convert] [settings] input [operators] output
+  ${cliName} identify [-format string | -verbose | -json] input ...
+  ${cliName} compare [-metric AE|MAE|MSE|RMSE|PAE|PSNR] a b difference.png
+  ${cliName} composite overlay background [-gravity Center] [-geometry +X+Y] output
+  ${cliName} montage input ... [-tile CxR] [-geometry WxH+X+Y] output
 
 Inputs     file, file[index], -, png:-, -size WxH xc:color, gradient:from-to,
            radial-gradient:from-to, pattern:checkerboard, rgb:-, rgba:-
@@ -34,9 +37,9 @@ Formats    ${formats.join(", ")}
   -v, --version  Print the package version
 
 Examples
-  magick-ts -size 320x180 gradient:navy-coral banner.png
-  magick-ts photo.jpg -auto-orient -resize '800x800>' -quality 88 small.jpg
-  magick-ts identify -format '%m %wx%h\\n' small.jpg
+  ${cliName} -size 320x180 gradient:navy-coral banner.png
+  ${cliName} photo.jpg -auto-orient -resize '800x800>' -quality 88 small.jpg
+  ${cliName} identify -format '%m %wx%h\\n' small.jpg
 `
 
 interface Settings extends OutputOptions {
@@ -332,8 +335,9 @@ export async function run(args: string[]) {
     process.stdout.write(`imagemagick-typescript ${version}\n`)
     return 0
   }
-  if (args.length === 1 && args[0].startsWith("--"))
-    option(false, `Unknown option ${args[0]}. Run magick-ts --help for usage.`)
+  if (args.length === 1 && args[0].startsWith("--")) {
+    option(false, `Unknown option ${args[0]}. Run ${cliName} --help for usage.`)
+  }
   if (args[0] === "-list") {
     const list = choice(args[1] ?? "", ["format", "filter", "gravity", "compose"] as const, "list")
     process.stdout.write(

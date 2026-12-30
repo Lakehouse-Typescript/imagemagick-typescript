@@ -2,7 +2,7 @@
 
 Resize photos, composite layers and convert images with TypeScript or an ImageMagick-style CLI in Node.js. The library also works with image bytes in browser bundles.
 
-Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22.15+ · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ![Four versions of a mountain lake generated with the library](examples/contact-sheet.png)
 
@@ -20,6 +20,12 @@ node dist/cli.js identify -format '%m %wx%h\n' banner.png
 Open `banner.png` to see the gradient. The `identify` command confirms the format and dimensions with `PNG 640x360`.
 
 To make the landscape comparison above, run `npm run demo` and open `contact-sheet.png`.
+
+## Command line
+
+After `npm run build`, use `node dist/cli.js --help` for options or `node dist/cli.js --version` to check the version. The installed command is `magick-ts`.
+
+Run `node dist/cli.js banner.png -resize 320x180 preview.png`, then use `identify` on the smaller copy. The [image exchange example](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs/blob/main/docs/guides/independent-packages.md#exchange-rgba-frames) compares raw pixels across several tools.
 
 ## Guides
 
