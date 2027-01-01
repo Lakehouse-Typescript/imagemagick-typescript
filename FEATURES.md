@@ -1,5 +1,9 @@
 # Image and command reference
 
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [CLI](README.md#command-line) · [Guide](GUIDE.md)
+
+[Pixel model](#pixel-model) · [Formats](#formats) · [Geometry](#geometry) · [Editing](#editing) · [Inspection and comparison](#inspection-and-comparison) · [Execution limits](#execution-limits)
+
 ## Pixel model
 
 Images use straight-alpha, row-major RGBA8 in sRGB. Coordinates start at the upper left. Angles increase clockwise. RGB and RGBA tuples use integer components from 0 through 255. Color strings accept named colors, `none`, `transparent`, hexadecimal RGB and RGBA, `rgb()`, `rgba()`, `gray()`, `hsl()` and `hsla()`.

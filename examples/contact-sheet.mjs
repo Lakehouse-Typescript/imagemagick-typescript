@@ -1,3 +1,5 @@
+// Run `npm run demo` from the repository root.
+
 import { Image } from "imagemagick-typescript"
 import { writeImage } from "imagemagick-typescript/node"
 

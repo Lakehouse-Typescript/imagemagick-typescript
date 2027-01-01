@@ -1,6 +1,6 @@
 # Image editing workflows and CLI examples
 
-[Project overview and quick start](README.md)
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [CLI](README.md#command-line) · [Features](FEATURES.md)
 
 - [Install a local build](#install-a-local-build)
 - [Make a square thumbnail](#make-a-square-thumbnail)

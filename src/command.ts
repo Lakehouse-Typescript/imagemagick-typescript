@@ -34,7 +34,7 @@ Output     file, frame-%03d.png, info:, null:, format:-, -quality 1..100
 Formats    ${formats.join(", ")}
 
   -h, --help     Show this help
-  -v, --version  Print the package version
+  -v, --version  Print the installed version
 
 Examples
   ${cliName} -size 320x180 gradient:navy-coral banner.png
