@@ -102,5 +102,6 @@ export {
   type Comparison,
   type CompareOptions,
   type ImageInfo,
+  type DifferenceOptions,
 } from "./analysis.js"
 export { encodeTiff } from "./codecs/tiff.js"

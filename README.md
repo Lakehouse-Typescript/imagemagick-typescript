@@ -2,7 +2,7 @@
 
 Resize photos, composite layers and convert images with TypeScript or an ImageMagick-style CLI in Node.js. The library also works with image bytes in browser bundles.
 
-Node.js 22.15+ · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22.15+ · [Quick start](#quick-start) · [Install from source](#install-from-source) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ![Four versions of a mountain lake generated with the library](examples/contact-sheet.png)
 
@@ -26,6 +26,18 @@ To make the landscape comparison above, run `npm run demo` and open `contact-she
 After `npm run build`, use `node dist/cli.js --help` for options or `node dist/cli.js --version` to check the version. The installed command is `magick-ts`.
 
 Run `node dist/cli.js banner.png -resize 320x180 preview.png`, then use `identify` on the smaller copy. The [image exchange example](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs/blob/main/docs/guides/independent-packages.md#exchange-rgba-frames) compares raw pixels across several tools.
+
+## Install from source
+
+From the repository root, install this checkout in a temporary project. The last command prints the version of the installed `magick-ts` CLI.
+
+```sh
+npm install
+app=$(mktemp -d)
+npm pack --silent --pack-destination "$app"
+npm --prefix "$app" install "$app"/*.tgz
+"$app/node_modules/.bin/magick-ts" --version
+```
 
 ## Guides
 

@@ -133,10 +133,16 @@ export function compare(a: Raster, b: Raster, options: CompareOptions = {}): Com
     psnr: mse ? -10 * Math.log10(mse) : Infinity,
   }
 }
+export interface DifferenceOptions {
+  fuzz?: number
+  highlight?: Color
+  lowlight?: Color
+}
+
 export function difference(
   a: Raster,
   b: Raster,
-  options: { fuzz?: number; highlight?: Color; lowlight?: Color } = {},
+  options: DifferenceOptions = {},
 ) {
   option(sameSize(a, b), "Difference requires equal image dimensions")
   const threshold = finite(options.fuzz ?? 0, "fuzz", 0, 1) * 255
