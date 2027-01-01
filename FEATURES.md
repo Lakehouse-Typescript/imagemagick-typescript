@@ -68,6 +68,6 @@ Comparisons take equally sized images. `ae` counts pixels beyond fuzz. `mae`, `m
 
 The engine accepts up to 256 MiB of input bytes, 67,108,864 pixels per image or decoded sequence, 1,000,000 pixels per axis, and 4,096 frames. Individual formats have additional layout limits. Decode options can lower the pixel budget. In-memory transformations allocate output and temporary buffers, so peak memory depends on the workload.
 
-The CLI reads local paths, explicit raw data, standard input and generated canvases. Output targets include local paths, numbered file patterns, format-prefixed standard output, `info:` and `null:`. GIF frames are coalesced when read. Crops start a fresh canvas. Unsupported options and formats produce an explicit diagnostic.
+The CLI reads local paths, explicit raw data, standard input and generated canvases. Output targets include local paths, numbered file patterns, format-prefixed standard output, `info:` and `null:`. GIF frames are coalesced when read. Crops start a fresh canvas. The CLI reports a specific diagnostic for options and formats outside the supported set.
 
 The [reference suite](scripts/parity.mjs) checks the selected operations against ImageMagick 7. It uses exact comparisons for integer remapping and explicit per-case tolerances for resampling, color conversion and codecs. These checks describe the tested cases. The implementation uses its own RGBA8 pipeline, resampling choices, palette generation and encoders.
