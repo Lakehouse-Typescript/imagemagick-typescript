@@ -22,6 +22,7 @@ export {
   type Color,
   type Size,
   type ErrorCode,
+  isMagickError,
 } from "./core.js"
 export {
   encode,

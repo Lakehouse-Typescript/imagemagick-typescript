@@ -1,1 +1,1 @@
-export { MagickError, type ErrorCode } from "./core.js"
+export { MagickError, type ErrorCode, isMagickError } from "./core.js"

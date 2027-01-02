@@ -130,3 +130,12 @@ export function copyRegion(dst: Raster, src: Raster, x: number, y: number) {
     dst.data.set(src.data.subarray(p, p + (x1 - x0) * 4), ((row + y) * dst.width + x + x0) * 4)
   }
 }
+
+export function isMagickError<Value extends MagickError['code']>(
+  error: unknown, code: Value, ...others: Value[]
+): error is MagickError & { readonly code: Value }
+export function isMagickError(error: unknown, ...codes: MagickError['code'][]): error is MagickError
+export function isMagickError(error: unknown, ...codes: MagickError['code'][]): error is MagickError {
+  return error instanceof MagickError &&
+    (codes.length === 0 || codes.includes(error.code))
+}
