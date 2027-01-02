@@ -1,6 +1,6 @@
-# ImageMagick TypeScript
+# ImageMagick TypeScript - Resize, composite and convert images in Node.js
 
-Resize photos, composite layers and convert images with TypeScript or an ImageMagick-style CLI in Node.js. The library also works with image bytes in browser bundles.
+Edit photos from an ImageMagick-style CLI in Node.js or work directly with image bytes in TypeScript. The library also runs in browser bundles.
 
 Node.js 22.15+ · [Quick start](#quick-start) · [Install from source](#install-from-source) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/imagemagick-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
